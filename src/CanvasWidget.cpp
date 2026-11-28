@@ -3,13 +3,12 @@
 #include <QPainter>
 #include <QMouseEvent>
 
-
 CanvasWidget::CanvasWidget(QWidget *parent, Document* document, Brush* brush) : QWidget(parent), document(document), brush(brush) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::CrossCursor);
     setMinimumSize(100, 100);
-    rebuildBrushOutline();
+    rebuildBrush();
 }
 
 void CanvasWidget::paintEvent(QPaintEvent *event) {
@@ -20,6 +19,10 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
     painter.scale(scale, scale);
     painter.drawImage(0, 0, document->image);
 
+    if (isDrawing) {
+        painter.drawImage(0, 0, strokeLayer);
+    }
+    
     if (underMouse()) {
         QPen previewPen(Qt::white, 0);
         previewPen.setCosmetic(true);
@@ -33,7 +36,7 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
 }
 
 void CanvasWidget::centerView() {
-    scale = 0.95 * std::min(((double) width())/document->image.width(), ((double) height())/document->image.height()) ;
+    scale = 0.95 * std::min(((double) width())/document->image.width(), ((double) height())/document->image.height());
     x_pos = width() / 2 - scale * document->image.width() / 2;
     y_pos = height() / 2 - scale * document->image.height() / 2;
 }
@@ -58,10 +61,24 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
-    if (event->buttons() & Qt::LeftButton) {
-        drawStroke(screenToDocument(mouse_pos), screenToDocument(mouse_pos));
+    if (event->button() == Qt::LeftButton) {
+        if (strokeLayer.size() != document->image.size()) {
+            strokeLayer = QImage(document->image.size(), QImage::Format_ARGB32_Premultiplied);
+        }
+        strokeLayer.fill(Qt::transparent);
+        isDrawing = true;
+        stampAt(screenToDocument(mouse_pos));
+        update();
     }
-    update();
+}
+
+void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton && isDrawing) {
+        QPainter painter(&document->image);
+        painter.drawImage(0, 0, strokeLayer);
+        isDrawing = false;
+        update();
+    }
 }
 
 void CanvasWidget::leaveEvent(QEvent *event) {
@@ -101,30 +118,74 @@ void CanvasWidget::zoom(double value) {
     update();
 }
 
-void CanvasWidget::drawStroke(const QPointF &from, const QPointF &to) {
-    QPainter painter(&document->image);
-    painter.setRenderHint(QPainter::Antialiasing, brush->antialiased);
-    painter.setPen(QPen(brush->color, brush->size,
-                        Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+void CanvasWidget::stampAt(const QPointF &pos) {
+    const int brushSize = brush->size;
+    const int startX = std::floor(pos.x()) - brushSize/2;
+    const int startY = std::floor(pos.y()) - brushSize/2;
+    const QColor color = brush->color;
 
-    if (from == to) {
-        painter.drawPoint(from);
-    } else {
-        painter.drawLine(from, to);
+    if (color.alpha() == 0) return;
+
+    for (int maskY = 0; maskY < brushSize; maskY++) {
+        int imageY = startY + maskY;
+        if (imageY < 0 || imageY >= strokeLayer.height()) continue;
+
+        QRgb *imageRow = (QRgb *)strokeLayer.scanLine(imageY);
+
+        for (int maskX = 0; maskX < brushSize; maskX++) {
+            int imageX = startX + maskX;
+            if (imageX < 0 || imageX >= strokeLayer.width()) continue;
+
+            uint8_t maskAlpha = brushMask[maskY * brushSize + maskX];
+            if (maskAlpha == 0) continue;
+
+            int newAlpha = (color.alpha() * maskAlpha + 127) / 255;
+            if (newAlpha > qAlpha(imageRow[imageX])) {
+                imageRow[imageX] = qPremultiply(qRgba(color.red(), color.green(), color.blue(), newAlpha));
+            }
+        }
     }
 }
 
-void CanvasWidget::rebuildBrushOutline() {
+void CanvasWidget::drawStroke(const QPointF &from, const QPointF &to) {
+    double dx = to.x() - from.x();
+    double dy = to.y() - from.y();
+    int steps = std::max(1, (int)std::ceil(std::hypot(dx, dy)));
+
+    for (int i = 0; i <= steps; ++i) {
+        double t = (double)(i) / steps;
+        stampAt(QPointF(from.x() + dx * t, from.y() + dy * t));
+    }
+}
+
+void CanvasWidget::rebuildBrush() {
     brushOutline.clear();
 
     const int dim = brush->size;
     const int half = dim / 2;
     const double center = (dim - 1) / 2.0;
+    const double r = brush->size / 2.0;
+    brushMask.resize(dim * dim);
+    
+    for (int y = 0; y < dim; ++y) {
+        for (int x = 0; x < dim; ++x) {
+            double dx = x - center;
+            double dy = y - center;
+            double dist = std::sqrt(dx * dx + dy * dy);
+    
+            uint8_t alpha = 0;
+            if (!brush->antialiased) {
+                alpha = (dx * dx + dy * dy < r*r) ? 255 : 0;
+            } else {
+                alpha = std::round(std::clamp(r + 0.5 - dist, 0.0, 1.0) * 255.0);
+            }
+            brushMask[y * dim + x] = alpha;
+        }
+    }
 
     auto isFilled = [&](int x, int y) {
-        double dx = x - center;
-        double dy = y - center;
-        return dx * dx + dy * dy < (dim / 2.0) * (dim / 2.0);
+        if (x < 0 || x >= dim || y < 0 || y >= dim) return false;
+        return brushMask[y * dim + x] > 0;
     };
 
     for (int y = 0; y < dim; y++) {

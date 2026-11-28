@@ -94,7 +94,7 @@ void MainWindow::setupMenus() {
 
     connect(sizeSpin, &QSpinBox::valueChanged, this, [this](int value) {
         brush.size = value;
-        canvas->rebuildBrushOutline();
+        canvas->rebuildBrush();
     });
 
     auto *decSize = new QShortcut(QKeySequence(Qt::Key_BracketLeft), this);
@@ -108,6 +108,7 @@ void MainWindow::setupMenus() {
 
     connect(aaCheck , &QCheckBox::toggled, this, [this](bool checked) {
         brush.antialiased = checked;
+        canvas->rebuildBrush();
     });
 
     menuBar()->setCornerWidget(brushBar, Qt::TopRightCorner);
