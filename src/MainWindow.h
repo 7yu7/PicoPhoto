@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QTabWidget>
 #include <QUndoGroup>
 
 #include "CanvasWidget.h"

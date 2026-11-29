@@ -2,6 +2,7 @@
 
 #include <QMenuBar>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QSpinBox>
 #include <QLabel>

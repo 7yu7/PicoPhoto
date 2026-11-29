@@ -1,7 +1,12 @@
 #include "CanvasWidget.h"
 
-#include <QPainter>
+#include <QCursor>
+#include <QGuiApplication>
 #include <QMouseEvent>
+#include <QNativeGestureEvent>
+#include <QPainter>
+#include <algorithm>
+#include <cmath>
 
 CanvasWidget::CanvasWidget(QWidget *parent, Brush* brush) : QWidget(parent), brush(brush) {
     setMouseTracking(true);

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QImage>
+#include <QRect>
+#include <QString>
 #include <QUndoStack>
 
 class Document {

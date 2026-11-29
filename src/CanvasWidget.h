@@ -1,6 +1,12 @@
 #pragma once
 
+#include <QImage>
+#include <QLineF>
+#include <QPointF>
+#include <QRect>
+#include <QVector>
 #include <QWidget>
+#include <cstdint>
 
 #include "Document.h"
 #include "Brush.h"

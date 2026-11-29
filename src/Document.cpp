@@ -1,6 +1,7 @@
 #include "Document.h"
 
 #include <QPainter>
+#include <QUndoCommand>
 
 Document::Document() {
     image = QImage(600, 400, QImage::Format_ARGB32_Premultiplied);
