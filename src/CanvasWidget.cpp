@@ -81,6 +81,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     }
 }
 
+void CanvasWidget::showEvent(QShowEvent *event) {
+    mouse_pos = mapFromGlobal(QCursor::pos());
+    update();
+}
 void CanvasWidget::leaveEvent(QEvent *event) {
     update();
 }
