@@ -4,7 +4,6 @@
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QSpinBox>
-#include <QWidgetAction>
 #include <QLabel>
 #include <QPushButton>
 #include <QCheckBox>
@@ -13,6 +12,7 @@
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QGuiApplication>
+#include <QMessageBox>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("PicoPhoto");
@@ -49,9 +49,12 @@ void MainWindow::setupMenus() {
 
         CanvasWidget* canvas = getCanvas();
         if (!path.isEmpty()) {
-            canvas->document.loadImage(path);
-            tabs->setTabText(tabs->currentIndex(), QFileInfo(path).fileName());
-            canvas->centerView();
+            if (canvas->document.loadImage(path)) {
+                tabs->setTabText(tabs->currentIndex(), QFileInfo(path).fileName());
+                canvas->centerView();
+            } else {
+                QMessageBox::warning(this, "Error", "Failed to open image.");
+            }
         }
     });
 
@@ -65,12 +68,14 @@ void MainWindow::setupMenus() {
 
         CanvasWidget* canvas = getCanvas();
         if (!path.isEmpty()) {
-            canvas->document.saveImage(path);
+            if (!canvas->document.saveImage(path)) {
+                QMessageBox::warning(this, "Error", "Failed to save image.");
+            }
         }
     });
 
     QAction *newTabAction = fileMenu->addAction("New Tab");
-    newTabAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T) );
+    newTabAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T));
     connect(newTabAction, &QAction::triggered, this, &MainWindow::newTab);
 
     // Edit Menu
@@ -155,12 +160,13 @@ void MainWindow::setupTabs() {
 
     connect(tabs, &QTabWidget::currentChanged, this, [this]() {
         undoGroup.setActiveStack(&getCanvas()->document.undoStack);
+        getCanvas()->rebuildBrush();
     });
 
     connect(tabs, &QTabWidget::tabBarDoubleClicked, this, [this](int index) {
         if (!(QGuiApplication::mouseButtons() & Qt::LeftButton)) return;
         
-        if (index == -1) newTab();
+        if (index == -1) newTab(); // double-clicking empty space on the tab bar
         else {
             bool ok = false;
             QString name = QInputDialog::getText(

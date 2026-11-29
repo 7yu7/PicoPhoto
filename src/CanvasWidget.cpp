@@ -19,10 +19,12 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
     painter.scale(scale, scale);
     painter.drawImage(0, 0, document.image);
 
+    // draws in-progress stroke
     if (isDrawing) {
         painter.drawImage(0, 0, strokeLayer);
     }
     
+    // draw brush preview
     if (underMouse()) {
         QPen previewPen(Qt::white, 0);
         previewPen.setCosmetic(true);
@@ -39,10 +41,11 @@ void CanvasWidget::centerView() {
     scale = 0.95 * std::min(((double) width())/document.image.width(), ((double) height())/document.image.height());
     x_pos = width() / 2 - scale * document.image.width() / 2;
     y_pos = height() / 2 - scale * document.image.height() / 2;
+    update();
 }
 
 QPointF CanvasWidget::screenToDocument(const QPointF &screenPos) const {
-    double offset = (brush->size % 2 == 0) ? 0 : 0.5;
+    double offset = (brush->size % 2 == 0) ? 0 : 0.5; // Keep brush on pixel center whether its even or odd sized
     return QPointF(std::floor((screenPos.x() - x_pos) / scale) + offset,
                    std::floor((screenPos.y() - y_pos) / scale) + offset);
 }
@@ -82,10 +85,12 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
 }
 
 void CanvasWidget::showEvent(QShowEvent *event) {
+    Q_UNUSED(event);
     mouse_pos = mapFromGlobal(QCursor::pos());
     update();
 }
 void CanvasWidget::leaveEvent(QEvent *event) {
+    Q_UNUSED(event);
     update();
 }
 
@@ -93,6 +98,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     bool isTrackpad = event->source() == Qt::MouseEventSynthesizedBySystem;
     bool ctrlModifier = QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
 
+    // Mouse wheels zoom by default (Ctrl pans); trackpads pan by default (Ctrl zooms)
     if (ctrlModifier ^ isTrackpad) {
         x_pos += event->angleDelta().x();
         y_pos += event->angleDelta().y();
@@ -132,7 +138,7 @@ void CanvasWidget::stampAt(const QPointF &pos) {
     const QColor color = brush->color;
 
     QRect stampRect(startX, startY, brushSize, brushSize);
-    dirtyRect = dirtyRect.united(stampRect.intersected(document.image.rect()));
+    dirtyRect = dirtyRect.united(stampRect.intersected(document.image.rect())); // Keep track of the modified area (optimizes undo)
 
     if (color.alpha() == 0) return;
 
@@ -150,7 +156,7 @@ void CanvasWidget::stampAt(const QPointF &pos) {
             if (maskAlpha == 0) continue;
 
             int newAlpha = (color.alpha() * maskAlpha + 127) / 255;
-            if (newAlpha > qAlpha(imageRow[imageX])) {
+            if (newAlpha > qAlpha(imageRow[imageX])) { // Keep max alpha per pixel so overlapping stamps don't build up opacity
                 imageRow[imageX] = qPremultiply(qRgba(color.red(), color.green(), color.blue(), newAlpha));
             }
         }
@@ -161,7 +167,7 @@ void CanvasWidget::drawStroke(const QPointF &from, const QPointF &to) {
     double dx = to.x() - from.x();
     double dy = to.y() - from.y();
     double dist = std::hypot(dx, dy);
-    double stepSize = (dist > 100.0) ? std::max(1.0, brush->size * 0.1) : 1.0;
+    double stepSize = (dist > 100.0) ? std::max(1.0, brush->size * 0.1) : 1.0; // Larger step size on long, fast strokes for optimization
     int steps = std::max(1, (int)std::ceil(dist / stepSize));
 
     for (int i = 0; i <= steps; ++i) {
@@ -173,14 +179,14 @@ void CanvasWidget::drawStroke(const QPointF &from, const QPointF &to) {
 void CanvasWidget::rebuildBrush() {
     brushOutline.clear();
 
-    const int dim = brush->size;
-    const int half = dim / 2;
-    const double center = (dim - 1) / 2.0;
+    const int size = brush->size;
+    const double center = (size - 1) / 2.0;
     const double r = brush->size / 2.0;
-    brushMask.resize(dim * dim);
-    
-    for (int y = 0; y < dim; ++y) {
-        for (int x = 0; x < dim; ++x) {
+
+    // Brush Mask
+    brushMask.resize(size * size);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
             double dx = x - center;
             double dy = y - center;
             double dist = std::sqrt(dx * dx + dy * dy);
@@ -191,22 +197,25 @@ void CanvasWidget::rebuildBrush() {
             } else {
                 alpha = std::round(std::clamp(r + 0.5 - dist, 0.0, 1.0) * 255.0);
             }
-            brushMask[y * dim + x] = alpha;
+            brushMask[y * size + x] = alpha;
         }
     }
 
+    // Brush Outline
     auto isFilled = [&](int x, int y) {
-        if (x < 0 || x >= dim || y < 0 || y >= dim) return false;
-        return brushMask[y * dim + x] > 0;
+        if (x < 0 || x >= size || y < 0 || y >= size) return false;
+        return brushMask[y * size + x] > 0;
     };
 
-    for (int y = 0; y < dim; y++) {
-        for (int x = 0; x < dim; x++) {
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
             if (!isFilled(x, y)) continue;
 
-            int px = x - half;
-            int py = y - half;
+            // Coordinates relative to cursor
+            int px = x - size / 2;
+            int py = y - size / 2;
 
+            // Add outline on edges between filled and empty pixels
             if (!isFilled(x, y - 1)) brushOutline.append(QLineF(px, py, px + 1, py));
             if (!isFilled(x, y + 1)) brushOutline.append(QLineF(px, py + 1, px + 1, py + 1));
             if (!isFilled(x - 1, y)) brushOutline.append(QLineF(px, py, px, py + 1));

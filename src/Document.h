@@ -6,7 +6,7 @@
 class Document {
 public:
     Document();
-    void loadImage(const QString &path);
+    bool loadImage(const QString &path);
     bool saveImage(const QString &path) const;
     void commitStroke(const QRect &rect, const QImage &strokeLayer);
 

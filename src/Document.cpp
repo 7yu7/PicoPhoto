@@ -1,29 +1,23 @@
 #include "Document.h"
 
-#include <QDebug>
 #include <QPainter>
 
 Document::Document() {
-    image = QImage(600, 400, QImage::Format_ARGB32);
+    image = QImage(600, 400, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::white);
     undoStack.setUndoLimit(50);
 }
 
-void Document::loadImage(const QString &path) {
+bool Document::loadImage(const QString &path) {
     QImage loaded;
-    if (loaded.load(path)) {
-        undoStack.clear();
-        image = loaded;
-    } else {
-        qDebug() << "Failed to load image from" << path;
-    }
+    if (!loaded.load(path)) return false;
+    undoStack.clear();
+    image = loaded.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    return true;
 }
 
 bool Document::saveImage(const QString &path) const {
-    if (!image.save(path)) {
-        qDebug() << "Failed to save image to" << path;
-        return false;
-    }
+    if (!image.save(path)) return false;
     return true;
 }
 
@@ -51,6 +45,7 @@ class StrokeCommand : public QUndoCommand {
         QImage after;
 };
 
+// On each stroke save the affected region before and after the stroke and push them to the undo stack
 void Document::commitStroke(const QRect &rect, const QImage &strokeLayer) {
     if (rect.isEmpty()) return;
 
