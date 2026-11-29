@@ -39,4 +39,5 @@ class CanvasWidget : public QWidget {
         QImage strokeLayer;
         QVector<uint8_t> brushMask;
         QVector<QLineF> brushOutline;
+        QRect dirtyRect;
 };

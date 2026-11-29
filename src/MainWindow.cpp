@@ -15,9 +15,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("PicoPhoto");
     resize(800, 600);
 
-    document = Document();
-    brush = Brush();
-
     canvas = new CanvasWidget(this, &document, &brush);
     setCentralWidget(canvas);
     setupMenus();
@@ -62,6 +59,20 @@ void MainWindow::setupMenus() {
             document.saveImage(path);
         }
     });
+
+    // Edit Menu
+    QMenu *editMenu = menuBar()->addMenu("Edit");
+
+    QAction *undoAction = document.undoStack.createUndoAction(this, "Undo");
+    undoAction->setShortcut(QKeySequence::Undo);
+    editMenu->addAction(undoAction);
+
+    QAction *redoAction = document.undoStack.createRedoAction(this, "Redo");
+    redoAction->setShortcut(QKeySequence::Redo);
+    editMenu->addAction(redoAction);
+
+    connect(&document.undoStack, &QUndoStack::indexChanged,
+            canvas, qOverload<>(&CanvasWidget::update));
 
     // Brush Menu
     QWidget *brushBar = new QWidget(this);

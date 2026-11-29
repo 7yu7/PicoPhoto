@@ -67,6 +67,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         }
         strokeLayer.fill(Qt::transparent);
         isDrawing = true;
+        dirtyRect = QRect();
         stampAt(screenToDocument(mouse_pos));
         update();
     }
@@ -74,8 +75,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton && isDrawing) {
-        QPainter painter(&document->image);
-        painter.drawImage(0, 0, strokeLayer);
+        document->commitStroke(dirtyRect, strokeLayer);
         isDrawing = false;
         update();
     }
@@ -123,6 +123,9 @@ void CanvasWidget::stampAt(const QPointF &pos) {
     const int startX = std::floor(pos.x()) - brushSize/2;
     const int startY = std::floor(pos.y()) - brushSize/2;
     const QColor color = brush->color;
+
+    QRect stampRect(startX, startY, brushSize, brushSize);
+    dirtyRect = dirtyRect.united(stampRect.intersected(document->image.rect()));
 
     if (color.alpha() == 0) return;
 
