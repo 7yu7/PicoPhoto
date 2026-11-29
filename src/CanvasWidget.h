@@ -39,8 +39,8 @@ private:
     void stampAt(const QPointF &pos);
     void drawStroke(const QPointF &from, const QPointF &to);
 
-    int x_pos = 0;
-    int y_pos = 0;
+    double x_pos = 0;
+    double y_pos = 0;
     double scale = 1.0;
     QPointF mouse_pos;
     QImage strokeLayer;
