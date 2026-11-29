@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QUndoGroup>
 
 #include "CanvasWidget.h"
 #include "Document.h"
@@ -13,8 +14,13 @@ public:
     MainWindow(QWidget *parent = nullptr);
 
 private:
+    CanvasWidget* getCanvas();
     void setupMenus();
-    CanvasWidget* canvas;
-    Document document;
+    void setupTabs();
+    void newTab();
+    void closeTab(int index);
+
+    QTabWidget* tabs;
+    QUndoGroup undoGroup;
     Brush brush;
 };

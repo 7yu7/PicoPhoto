@@ -39,12 +39,12 @@ Usage instructions will be added once the application has been implemented.
 
 Planned features for future versions:
 
+- [x] Support for multiple open images.
 - [ ] Image cropping and resizing.
 - [ ] Shape tools.
 - [ ] Selection tools.
 - [ ] Text tools.
 - [ ] Layers.
-- [ ] Support for multiple open images.
 
 ## Author
 

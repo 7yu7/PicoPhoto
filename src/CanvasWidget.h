@@ -9,11 +9,11 @@ class CanvasWidget : public QWidget {
     Q_OBJECT
 
     public:
-        CanvasWidget(QWidget *parent, Document* document, Brush* brush);
+        CanvasWidget(QWidget *parent, Brush* brush);
         void centerView();
         void rebuildBrush();
         
-        Document* document;
+        Document document;
         Brush* brush;
         bool isDrawing = false;
 

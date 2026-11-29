@@ -10,16 +10,22 @@
 #include <QCheckBox>
 #include <QShortcut>
 #include <QColorDialog>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QGuiApplication>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("PicoPhoto");
     resize(800, 600);
-
-    canvas = new CanvasWidget(this, &document, &brush);
-    setCentralWidget(canvas);
+    
+    setupTabs();
     setupMenus();
     show();
-    canvas->centerView();
+    newTab();
+}
+
+CanvasWidget* MainWindow::getCanvas() {
+    return qobject_cast<CanvasWidget *>(tabs->currentWidget());
 }
 
 void MainWindow::setupMenus() {
@@ -31,7 +37,7 @@ void MainWindow::setupMenus() {
     openAction->setShortcut(QKeySequence::Open);
 
     QAction *saveAction = fileMenu->addAction("Save as");
-    saveAction->setShortcut(QKeySequence::SaveAs);
+    saveAction->setShortcut(QKeySequence::Save);
 
     connect(openAction, &QAction::triggered, this, [this]() {
         QString path = QFileDialog::getOpenFileName(
@@ -41,8 +47,10 @@ void MainWindow::setupMenus() {
             "Images (*.png *.jpg *.jpeg *.bmp)"
         );
 
+        CanvasWidget* canvas = getCanvas();
         if (!path.isEmpty()) {
-            document.loadImage(path);
+            canvas->document.loadImage(path);
+            tabs->setTabText(tabs->currentIndex(), QFileInfo(path).fileName());
             canvas->centerView();
         }
     });
@@ -55,24 +63,30 @@ void MainWindow::setupMenus() {
             "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)"
         );
 
+        CanvasWidget* canvas = getCanvas();
         if (!path.isEmpty()) {
-            document.saveImage(path);
+            canvas->document.saveImage(path);
         }
     });
+
+    QAction *newTabAction = fileMenu->addAction("New Tab");
+    newTabAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T) );
+    connect(newTabAction, &QAction::triggered, this, &MainWindow::newTab);
 
     // Edit Menu
     QMenu *editMenu = menuBar()->addMenu("Edit");
 
-    QAction *undoAction = document.undoStack.createUndoAction(this, "Undo");
+    QAction *undoAction = undoGroup.createUndoAction(this, "Undo");
     undoAction->setShortcut(QKeySequence::Undo);
     editMenu->addAction(undoAction);
 
-    QAction *redoAction = document.undoStack.createRedoAction(this, "Redo");
+    QAction *redoAction = undoGroup.createRedoAction(this, "Redo");
     redoAction->setShortcut(QKeySequence::Redo);
     editMenu->addAction(redoAction);
 
-    connect(&document.undoStack, &QUndoStack::indexChanged,
-            canvas, qOverload<>(&CanvasWidget::update));
+    connect(&undoGroup, &QUndoGroup::indexChanged, this, [this]() {
+        getCanvas()->update();
+    });
 
     // Brush Menu
     QWidget *brushBar = new QWidget(this);
@@ -105,7 +119,7 @@ void MainWindow::setupMenus() {
 
     connect(sizeSpin, &QSpinBox::valueChanged, this, [this](int value) {
         brush.size = value;
-        canvas->rebuildBrush();
+        getCanvas()->rebuildBrush();
     });
 
     auto *decSize = new QShortcut(QKeySequence(Qt::Key_BracketLeft), this);
@@ -119,8 +133,57 @@ void MainWindow::setupMenus() {
 
     connect(aaCheck , &QCheckBox::toggled, this, [this](bool checked) {
         brush.antialiased = checked;
-        canvas->rebuildBrush();
+        getCanvas()->rebuildBrush();
     });
 
     menuBar()->setCornerWidget(brushBar, Qt::TopRightCorner);
+}
+
+void MainWindow::setupTabs() {
+    tabs = new QTabWidget(this);
+    tabs->setTabsClosable(true);
+    tabs->setMovable(true);
+    tabs->setDocumentMode(true);
+    tabs->setUsesScrollButtons(true);
+    tabs->setTabBarAutoHide(true);
+    setCentralWidget(tabs);
+
+    connect(tabs, &QTabWidget::tabCloseRequested, this, &MainWindow::closeTab);
+
+    auto *closeTabShortcut = new QShortcut(QKeySequence::Close, this);
+    connect(closeTabShortcut, &QShortcut::activated, this, [this]() {closeTab(tabs->currentIndex());});
+
+    connect(tabs, &QTabWidget::currentChanged, this, [this]() {
+        undoGroup.setActiveStack(&getCanvas()->document.undoStack);
+    });
+
+    connect(tabs, &QTabWidget::tabBarDoubleClicked, this, [this](int index) {
+        if (!(QGuiApplication::mouseButtons() & Qt::LeftButton)) return;
+        
+        if (index == -1) newTab();
+        else {
+            bool ok = false;
+            QString name = QInputDialog::getText(
+                this, "Rename Tab", "Tab name:",
+                QLineEdit::Normal, tabs->tabText(index), &ok
+            );
+            if (ok && !name.trimmed().isEmpty()) {
+                tabs->setTabText(index, name.trimmed());
+            }
+        }
+    });
+}
+
+void MainWindow::newTab() {
+    CanvasWidget* newCanvas = new CanvasWidget(this, &brush);
+    int index = tabs->addTab(newCanvas, QString("Untitled %1").arg(tabs->count() + 1));
+    tabs->setCurrentIndex(index);
+    newCanvas->centerView();
+}
+
+void MainWindow::closeTab(int index) {
+    if (tabs->count() == 1) return;
+    QWidget *w = tabs->widget(index);
+    tabs->removeTab(index);
+    w->deleteLater();
 }

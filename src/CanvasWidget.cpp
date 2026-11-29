@@ -3,7 +3,7 @@
 #include <QPainter>
 #include <QMouseEvent>
 
-CanvasWidget::CanvasWidget(QWidget *parent, Document* document, Brush* brush) : QWidget(parent), document(document), brush(brush) {
+CanvasWidget::CanvasWidget(QWidget *parent, Brush* brush) : QWidget(parent), brush(brush) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::CrossCursor);
@@ -17,7 +17,7 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
 
     painter.translate(x_pos, y_pos);
     painter.scale(scale, scale);
-    painter.drawImage(0, 0, document->image);
+    painter.drawImage(0, 0, document.image);
 
     if (isDrawing) {
         painter.drawImage(0, 0, strokeLayer);
@@ -36,9 +36,9 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
 }
 
 void CanvasWidget::centerView() {
-    scale = 0.95 * std::min(((double) width())/document->image.width(), ((double) height())/document->image.height());
-    x_pos = width() / 2 - scale * document->image.width() / 2;
-    y_pos = height() / 2 - scale * document->image.height() / 2;
+    scale = 0.95 * std::min(((double) width())/document.image.width(), ((double) height())/document.image.height());
+    x_pos = width() / 2 - scale * document.image.width() / 2;
+    y_pos = height() / 2 - scale * document.image.height() / 2;
 }
 
 QPointF CanvasWidget::screenToDocument(const QPointF &screenPos) const {
@@ -62,8 +62,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        if (strokeLayer.size() != document->image.size()) {
-            strokeLayer = QImage(document->image.size(), QImage::Format_ARGB32_Premultiplied);
+        if (strokeLayer.size() != document.image.size()) {
+            strokeLayer = QImage(document.image.size(), QImage::Format_ARGB32_Premultiplied);
         }
         strokeLayer.fill(Qt::transparent);
         isDrawing = true;
@@ -75,7 +75,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton && isDrawing) {
-        document->commitStroke(dirtyRect, strokeLayer);
+        document.commitStroke(dirtyRect, strokeLayer);
         isDrawing = false;
         update();
     }
@@ -128,7 +128,7 @@ void CanvasWidget::stampAt(const QPointF &pos) {
     const QColor color = brush->color;
 
     QRect stampRect(startX, startY, brushSize, brushSize);
-    dirtyRect = dirtyRect.united(stampRect.intersected(document->image.rect()));
+    dirtyRect = dirtyRect.united(stampRect.intersected(document.image.rect()));
 
     if (color.alpha() == 0) return;
 
