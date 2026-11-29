@@ -86,13 +86,16 @@ void CanvasWidget::leaveEvent(QEvent *event) {
 }
 
 void CanvasWidget::wheelEvent(QWheelEvent *event) {
-    if (!(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier)) {
-        zoom(event->angleDelta().y() * 0.001);
-    } else {
+    bool isTrackpad = event->source() == Qt::MouseEventSynthesizedBySystem;
+    bool ctrlModifier = QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
+
+    if (ctrlModifier ^ isTrackpad) {
         x_pos += event->angleDelta().x();
         y_pos += event->angleDelta().y();
+        update();
+    } else {
+        zoom(event->angleDelta().y() * 0.001);
     }
-    update();
 }
 
 bool CanvasWidget::event(QEvent *event) {
