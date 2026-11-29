@@ -160,7 +160,9 @@ void CanvasWidget::stampAt(const QPointF &pos) {
 void CanvasWidget::drawStroke(const QPointF &from, const QPointF &to) {
     double dx = to.x() - from.x();
     double dy = to.y() - from.y();
-    int steps = std::max(1, (int)std::ceil(std::hypot(dx, dy)));
+    double dist = std::hypot(dx, dy);
+    double stepSize = (dist > 100.0) ? std::max(1.0, brush->size * 0.1) : 1.0;
+    int steps = std::max(1, (int)std::ceil(dist / stepSize));
 
     for (int i = 0; i <= steps; ++i) {
         double t = (double)(i) / steps;
